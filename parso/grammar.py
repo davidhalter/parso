@@ -180,6 +180,39 @@ class Grammar(Generic[_NodeT]):
         return self._get_normalizer_issues(node, self._error_normalizer_config)
 
     def refactor(self, base_node, node_to_str_map):
+        r"""
+        Return source code with selected nodes or leaves replaced by strings.
+
+        :param base_node: The root of the subtree to render.
+        :param dict node_to_str_map: A mapping from nodes or leaves in that tree
+            to their complete replacement source code.
+        :return: The resulting source code as a string. The tree is not changed.
+
+        Unmapped nodes keep their original code, including whitespace and
+        comments. Replacement strings are used verbatim, so they must include
+        any prefixes (whitespace or comments before a leaf) that should remain.
+        For example, preserve a name's prefix when renaming it:
+
+        >>> grammar = load_grammar()
+        >>> module = grammar.parse('answer = old + 1\n')
+        >>> assignment = module.children[0].children[0]
+        >>> old_name = assignment.children[2].children[0]
+        >>> replacements = {old_name: old_name.prefix + 'new'}
+        >>> grammar.refactor(module, replacements)
+        'answer = new + 1\n'
+        >>> module.get_code()
+        'answer = old + 1\n'
+
+        To remove a statement, map the whole statement node to an empty string:
+
+        >>> statement = module.children[0]
+        >>> grammar.refactor(module, {statement: ''})
+        ''
+
+        When a node is replaced, its children are not visited. Replacements are
+        not parsed or checked for valid syntax. To obtain a new tree, parse the
+        returned string separately.
+        """
         return RefactoringNormalizer(node_to_str_map).walk(base_node)
 
     def _get_normalizer(self, normalizer_config):
