@@ -5,6 +5,7 @@ David Halter (@davidhalter) <davidhalter88@gmail.com>
 
 Code Contributors
 =================
+Ishaan Kejriwal (@IshKej)
 Alisdair Robertson (@robodair)
 Bryan Forbes (@bryanforbes) <bryan@reigndropsfall.net>
 Likio3000 (@Likio3000) — documentation
