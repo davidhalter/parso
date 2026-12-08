@@ -6,6 +6,12 @@ Changelog
 Unreleased
 ++++++++++
 
+0.8.8 (2026-12-08)
+++++++++++++++++++
+
+- Drop support for Python 3.6-3.9, parsing those grammars is still possible
+- Support 3.15 in CI
+
 0.8.7 (2026-05-02)
 ++++++++++++++++++
 
