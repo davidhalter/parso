@@ -695,8 +695,64 @@ class _ReturnAndYieldChecks(SyntaxRule):
     def get_node(self, leaf):
         return leaf.parent
 
+    def _yield_error(self, leaf):
+        """
+        Return the error message for a ``yield`` leaf, or None if it is in a
+        function or lambda body. Comprehensions have their own scope, except
+        for the iterable of their first ``for``, which is evaluated in the
+        enclosing scope. Function/lambda defaults and annotations and class
+        bases are likewise evaluated in the enclosing scope, while a class
+        body is not a function scope.
+        """
+        child = leaf
+        node = leaf.parent
+        # The iterable of the first `for` belongs to the enclosing scope, so
+        # the comprehension containing it must be skipped when it is reached.
+        skip_comprehension = False
+        while node is not None:
+            if node.type == 'lambdef':
+                if child is node.children[-1]:
+                    return None
+            elif node.type == 'funcdef':
+                # The body is the last child; defaults and annotations
+                # before it belong to the enclosing scope.
+                if child is node.children[-1]:
+                    return None
+            elif node.type == 'classdef':
+                if child is node.children[-1]:
+                    return "'yield' outside function"
+            elif node.type == 'sync_comp_for':
+                parent = node.parent
+                if parent is not None and parent.type == 'comp_for':
+                    parent = parent.parent
+                if parent is not None and parent.type in (
+                        'testlist_comp', 'dictorsetmaker', 'argument'):
+                    # This is the first `for` of a comprehension.
+                    skip_comprehension = child is node.children[3]
+            elif node.type in ('testlist_comp', 'dictorsetmaker', 'argument') \
+                    and any(c.type in _COMP_FOR_TYPES for c in node.children):
+                if skip_comprehension:
+                    skip_comprehension = False
+                elif node.type == 'testlist_comp':
+                    if node.parent.children[0] == '[':
+                        return "'yield' inside list comprehension"
+                    return "'yield' inside generator expression"
+                elif node.type == 'dictorsetmaker':
+                    if len(node.children) > 1 and node.children[1] == ':':
+                        return "'yield' inside dict comprehension"
+                    return "'yield' inside set comprehension"
+                else:
+                    return "'yield' inside generator expression"
+            child = node
+            node = node.parent
+        return "'yield' outside function"
+
     def is_issue(self, leaf):
-        if self._normalizer.context.node.type != 'funcdef':
+        if leaf.value == 'yield':
+            message = self._yield_error(leaf)
+            if message is not None:
+                self.add_issue(self.get_node(leaf), message=message)
+        elif self._normalizer.context.node.type != 'funcdef':
             self.add_issue(self.get_node(leaf), message="'%s' outside function" % leaf.value)
         elif self._normalizer.context.is_async_funcdef() \
                 and any(self._normalizer.context.node.iter_yield_exprs()):

@@ -579,3 +579,45 @@ def test_valid_del(code):
 )
 def test_lambda_in_comp_if(source, version, no_errors):
     assert bool(_get_error_list(source, version=version)) ^ no_errors
+
+
+@pytest.mark.parametrize(
+    ('code', 'message'), [
+        ('(lambda: [(yield x + 1) for x in seq])',
+         "SyntaxError: 'yield' inside list comprehension"),
+        ('def f():\n    return [(yield x) for x in seq]',
+         "SyntaxError: 'yield' inside list comprehension"),
+        ('def f():\n    return {(yield x) for x in seq}',
+         "SyntaxError: 'yield' inside set comprehension"),
+        ('def f():\n    return {(yield x): 1 for x in seq}',
+         "SyntaxError: 'yield' inside dict comprehension"),
+        ('def f():\n    return ((yield x) for x in seq)',
+         "SyntaxError: 'yield' inside generator expression"),
+        ('def f():\n    return g((yield x) for x in seq)',
+         "SyntaxError: 'yield' inside generator expression"),
+        ('def f():\n    return [x for x in seq if (yield x)]',
+         "SyntaxError: 'yield' inside list comprehension"),
+        ('def f():\n    return [x for x in seq for y in (yield x)]',
+         "SyntaxError: 'yield' inside list comprehension"),
+        ('lambda x=(yield 1): x',
+         "SyntaxError: 'yield' outside function"),
+        ('def f():\n    class A:\n        yield 1',
+         "SyntaxError: 'yield' outside function"),
+    ]
+)
+def test_yield_in_comprehension(code, message):
+    error, = _get_error_list(code)
+    assert error.message == message
+
+
+@pytest.mark.parametrize(
+    'code', [
+        'lambda: (yield 1)',
+        'def f():\n    return [x for x in (yield 1)]',
+        'def f():\n    return [lambda: (yield 1) for x in seq]',
+        'def f():\n    def g(x=(yield 1)):\n        pass',
+        'def f():\n    class A((yield 1)):\n        pass',
+    ]
+)
+def test_yield_in_enclosing_scope(code):
+    assert not _get_error_list(code)

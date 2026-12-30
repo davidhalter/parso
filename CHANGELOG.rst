@@ -6,6 +6,9 @@ Changelog
 Unreleased
 ++++++++++
 
+- Report ``'yield' inside ... comprehension`` for a yield in a
+  comprehension, and allow yield in a lambda body
+
 0.8.8 (2026-12-08)
 ++++++++++++++++++
 
