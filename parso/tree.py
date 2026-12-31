@@ -31,6 +31,7 @@ class NodeOrLeaf:
     The parent :class:`BaseNode` of this node or leaf.
     None if this is the root node.
     '''
+    _index_in_parent: Optional[int]
 
     def get_root_node(self):
         """
