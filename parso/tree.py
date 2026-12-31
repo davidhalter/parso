@@ -21,7 +21,7 @@ class NodeOrLeaf:
     """
     The base class for nodes and leaves.
     """
-    __slots__ = ('parent',)
+    __slots__ = ('parent', '_index_in_parent')
     type: str
     '''
     The type is a string that typically matches the types of the grammar file.
@@ -42,6 +42,26 @@ class NodeOrLeaf:
             scope = scope.parent
         return scope
 
+    def _get_index_in_parent(self):
+        # The index is cached when a node is attached to its parent, so
+        # sibling/leaf lookups stay O(1) even for a module with tens of
+        # thousands of children. A few places reassign a children list
+        # after construction (the diff parser, parameter splitting), so
+        # validate the cached index and fall back to an identity scan
+        # when it no longer points at this node.
+        children = self.parent.children
+        # getattr: trees unpickled from an older parso have no such slot
+        # value set.
+        index = getattr(self, '_index_in_parent', None)
+        if index is not None and 0 <= index < len(children) \
+                and children[index] is self:
+            return index
+        for index, child in enumerate(children):
+            if child is self:
+                self._index_in_parent = index
+                return index
+        raise ValueError('node is not a child of its parent')
+
     def get_next_sibling(self):
         """
         Returns the node immediately following this node in this parent's
@@ -51,13 +71,10 @@ class NodeOrLeaf:
         if parent is None:
             return None
 
-        # Can't use index(); we need to test by identity
-        for i, child in enumerate(parent.children):
-            if child is self:
-                try:
-                    return self.parent.children[i + 1]
-                except IndexError:
-                    return None
+        try:
+            return parent.children[self._get_index_in_parent() + 1]
+        except (IndexError, ValueError):
+            return None
 
     def get_previous_sibling(self):
         """
@@ -69,12 +86,13 @@ class NodeOrLeaf:
         if parent is None:
             return None
 
-        # Can't use index(); we need to test by identity
-        for i, child in enumerate(parent.children):
-            if child is self:
-                if i == 0:
-                    return None
-                return self.parent.children[i - 1]
+        try:
+            index = self._get_index_in_parent()
+        except ValueError:
+            return None
+        if index == 0:
+            return None
+        return parent.children[index - 1]
 
     def get_previous_leaf(self):
         """
@@ -87,7 +105,7 @@ class NodeOrLeaf:
         node = self
         while True:
             c = node.parent.children
-            i = c.index(node)
+            i = node._get_index_in_parent()
             if i == 0:
                 node = node.parent
                 if node.parent is None:
@@ -113,7 +131,7 @@ class NodeOrLeaf:
         node = self
         while True:
             c = node.parent.children
-            i = c.index(node)
+            i = node._get_index_in_parent()
             if i == len(c) - 1:
                 node = node.parent
                 if node.parent is None:
@@ -306,6 +324,7 @@ class Leaf(NodeOrLeaf):
         '''
         The parent :class:`BaseNode` of this leaf.
         '''
+        self._index_in_parent = None
 
     @property
     def start_pos(self) -> Tuple[int, int]:
@@ -379,8 +398,10 @@ class BaseNode(NodeOrLeaf):
         The parent :class:`BaseNode` of this node.
         None if this is the root node.
         '''
-        for child in children:
+        self._index_in_parent = None
+        for index, child in enumerate(children):
             child.parent = self
+            child._index_in_parent = index
 
     @property
     def start_pos(self) -> Tuple[int, int]:

@@ -264,3 +264,42 @@ sample_leaf = sample_node.children[0]
 def test_search_ancestor(node, node_types, expected_ancestor):
     assert node.search_ancestor(*node_types) is expected_ancestor
     assert search_ancestor(node, *node_types) is expected_ancestor  # deprecated
+
+
+def test_sibling_and_leaf_traversal():
+    module = parse('a = 1\nb = 2\nc = 3\n')
+    first, second, third, endmarker = module.children
+    assert first.get_next_sibling() is second
+    assert second.get_previous_sibling() is first
+    assert second.get_next_sibling() is third
+    assert endmarker.get_next_sibling() is None
+    assert first.get_previous_sibling() is None
+    assert module.get_next_sibling() is None
+    assert module.get_previous_sibling() is None
+    # Walk every leaf forwards and backwards across statement boundaries.
+    leaves = []
+    leaf = module.get_first_leaf()
+    while leaf is not None:
+        leaves.append(leaf)
+        leaf = leaf.get_next_leaf()
+    backwards = []
+    leaf = module.get_last_leaf()
+    while leaf is not None:
+        backwards.append(leaf)
+        leaf = leaf.get_previous_leaf()
+    assert backwards == leaves[::-1]
+    assert ''.join(leaf.get_code() for leaf in leaves) == 'a = 1\nb = 2\nc = 3\n'
+
+
+def test_sibling_traversal_after_children_reassignment():
+    # The diff parser and parameter splitting reassign children lists
+    # after construction; a stale cached index must not be trusted.
+    module = parse('a = 1\nb = 2\nc = 3\n')
+    first, second, third, endmarker = module.children
+    module.children = [third, first, second, endmarker]
+    for node in module.children:
+        node.parent = module
+    assert third.get_next_sibling() is first
+    assert first.get_previous_sibling() is third
+    assert second.get_next_sibling() is endmarker
+    assert endmarker.get_previous_sibling() is second

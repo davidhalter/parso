@@ -543,8 +543,9 @@ class _NodesTreeNode:
             children += children_part
         self.tree_node.children = children
         # Reset the parents
-        for node in children:
+        for index, node in enumerate(children):
             node.parent = self.tree_node
+            node._index_in_parent = index
 
         for node_child in self._node_children:
             node_child.finish()
@@ -883,4 +884,5 @@ class _NodesTree:
 
         endmarker = EndMarker('', (end_pos[0], end_pos[1]), self.prefix + self._prefix_remainder)
         endmarker.parent = self._module
+        endmarker._index_in_parent = len(self._module.children)
         self._module.children.append(endmarker)
